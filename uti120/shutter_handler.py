@@ -33,7 +33,7 @@ class ShutterHandler:
     ]
 
     NUC_COOLDOWN = 30.0         # seconds between NUC operations
-    PERIODIC_INTERVAL = 3600.0    # seconds for periodic shutter (after 6 min)
+    PERIODIC_INTERVAL = 60.0    # seconds for periodic shutter (after 6 min)
     PERIODIC_ENABLE_TIME = 360.0  # enable periodic timer after 6 min
     WARMUP_FRAME_THRESHOLD = 3600  # ~6 min at 10 FPS: camera already warm
 
