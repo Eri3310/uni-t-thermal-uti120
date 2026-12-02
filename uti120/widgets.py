@@ -83,8 +83,8 @@ class ThermalWidget(QWidget):
         self._isotherm_threshold: float = 50.0  # °C
         self._isotherm_mode: str = 'above'    # 'above' or 'below'
         self.show_center_marker: bool = True
-        self.show_high_marker: bool = True
-        self.show_low_marker: bool = True
+        self.show_high_marker: bool = False
+        self.show_low_marker: bool = False
 
         # Alarm visual feedback
         self._alarm_active: bool = False

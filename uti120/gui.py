@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
     QLabel, QComboBox, QSlider, QPushButton, QGroupBox, QFrame,
     QMessageBox, QCheckBox, QDialog, QTableWidget,
     QTableWidgetItem, QHeaderView, QDialogButtonBox, QFileDialog,
-    QDoubleSpinBox, QSplitter,
+    QDoubleSpinBox, QSplitter, QScrollArea,
 )
 
 from pathlib import Path
@@ -173,7 +173,7 @@ class MainWindow(QMainWindow):
             self._alarm_sound.setSource(QUrl.fromLocalFile(_generate_alarm_wav()))
             self._alarm_sound.setLoopCount(QSoundEffect.Loop.Infinite.value)
 
-        self.resize(DISPLAY_WIDTH + 180, DISPLAY_HEIGHT)
+        self.resize(DISPLAY_WIDTH + 200, DISPLAY_HEIGHT)
 
     def _build_sidebar(self) -> QWidget:
         sidebar = QWidget()
@@ -264,9 +264,11 @@ class MainWindow(QMainWindow):
         self.center_mark_check = QCheckBox("Center")
         self.high_mark_check = QCheckBox("High")
         self.low_mark_check = QCheckBox("Low")
+        self.center_mark_check.setChecked(True)
+        self.high_mark_check.setChecked(False)
+        self.low_mark_check.setChecked(False)
         for checkbox in (self.center_mark_check, self.high_mark_check,
                          self.low_mark_check):
-            checkbox.setChecked(True)
             marks_layout.addWidget(checkbox)
         self.center_mark_check.toggled.connect(
             lambda checked: setattr(self.thermal, "show_center_marker", checked))
@@ -396,7 +398,7 @@ class MainWindow(QMainWindow):
 
         lay.addWidget(QLabel("Range / integration"))
         self.range_mode_combo = QComboBox()
-        self.range_mode_combo.addItem("Automatic", None)
+        self.range_mode_combo.addItem("Loading camera modes...", None)
         self.range_mode_combo.setToolTip(
             "Automatic switching or a factory-calibrated LOW/HIGH sensor setting")
         self.range_mode_combo.setEnabled(False)
@@ -501,7 +503,15 @@ class MainWindow(QMainWindow):
             vbox.addWidget(lbl)
 
         vbox.addStretch()
-        return sidebar
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setFixedWidth(190)
+        scroll.setWidget(sidebar)
+        return scroll
 
     def _setup_shortcuts(self) -> None:
         """Register all keyboard shortcuts as QShortcut (window-wide scope)."""
@@ -647,13 +657,13 @@ class MainWindow(QMainWindow):
     def _on_camera_ready(self) -> None:
         self.range_mode_combo.blockSignals(True)
         self.range_mode_combo.clear()
-        self.range_mode_combo.addItem("Automatic", None)
         for range_id, label, package in (
                 (0, "LOW", self.cam_thread.processor._calib_low),
                 (1, "HIGH", self.cam_thread.processor._calib_high)):
             if package is not None:
                 self.range_mode_combo.addItem(
                     f"{label} (integration {package.sensor_int})", range_id)
+        self.range_mode_combo.addItem("Automatic", None)
         self.range_mode_combo.setEnabled(self.range_mode_combo.count() > 1)
         self.range_mode_combo.blockSignals(False)
         self.btn_shutter_capture.setEnabled(True)

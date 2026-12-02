@@ -103,10 +103,16 @@ class CameraThread(QThread):
         high_pkg = calib_pkgs.get(1)
         if low_pkg:
             self.processor.set_calibration_packages(low_pkg, high_pkg)
+            self._auto_range_switch = False
+        else:
+            self._auto_range_switch = True
 
         # Set image upload mode
         self.camera.set_run_status(STATUS_IDLE)
         time.sleep(0.2)
+        if low_pkg:
+            self.camera.set_measure_range(
+                low_pkg.sensor_gain, low_pkg.sensor_int, low_pkg.sensor_res)
         # Drain stale bulk data to prevent frame misalignment on startup
         drained = self.camera._drain_bulk()
         if drained:

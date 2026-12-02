@@ -79,10 +79,10 @@ side effects. Review it carefully before using it for anything important.
 - **Multi-curve bilinear interpolation** with per-frame shutter temperature bias
 - **Emissivity correction** (0.01–1.00) with material presets (human skin, water, concrete, metals, etc.)
 - **Lens drift compensation** between shutter calibrations
-- **Automatic low/high range switching** (−20–150°C / 120–400°C)
+- **Manual LOW integration by default** with optional automatic switching or calibrated HIGH integration (−20–150°C / 120–400°C)
 
 ### Live Display
-- **Real-time thermal overlay** with center crosshair, min/max markers, color scale bar, and emissivity value
+- **Real-time thermal overlay** with center crosshair enabled by default, optional min/max markers, color scale bar, and emissivity value
 - **Mouse cursor temperature**: hover anywhere to read the temperature at that point
 - **Pinnable probe points**: left-click to place up to 10 persistent temperature probes with live readout
 - **6 color palettes**: Iron, Rainbow, White Hot, Black Hot, Jet, and Inferno
@@ -116,7 +116,7 @@ side effects. Review it carefully before using it for anything important.
 Dark frame NUC, per-pixel gain correction, bad pixel replacement, stripe removal, temporal noise filter, and automatic shutter calibration with countdown timer. See [docs/TECHNICAL.md](docs/TECHNICAL.md) for details.
 
 ### Sidebar Controls
-Palette selector, emissivity presets + slider, lock range toggle, and live stats (center/max/min/FPA temperatures, calibration countdown). Collapsible sections for image adjustments, isotherm, alarm, camera, and capture controls.
+Palette selector, emissivity presets + slider, lock range toggle, and live stats (center/max/min/FPA temperatures, calibration countdown). The sidebar scrolls as needed so expanding sections does not resize the camera view.
 
 ## Quick Start
 
