@@ -407,10 +407,11 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.range_mode_combo)
 
         self.auto_calibration_check = QCheckBox("Automatic recalibration")
-        self.auto_calibration_check.setChecked(True)
+        self.auto_calibration_check.setChecked(False)
         self.auto_calibration_check.setToolTip(
-            "Toggle drift-triggered and periodic recalibration. The initial "
-            "calibration at connection and manual shutter/NUC controls remain active.")
+            "Off by default. Enable drift-triggered and periodic recalibration. "
+            "The initial calibration at connection and manual shutter/NUC "
+            "controls remain active.")
         self.auto_calibration_check.toggled.connect(
             self._on_auto_calibration_toggled)
         lay.addWidget(self.auto_calibration_check)
@@ -522,6 +523,7 @@ class MainWindow(QMainWindow):
 
         sc("Q", self.close)
         sc("S", self._save_screenshot)
+        sc("Shift+S", self._on_shutter_capture)
         sc("Ctrl+R", self._toggle_recording)
         sc("H", self._show_help)
         sc("Escape", lambda: (self.thermal.clear_selection(), self.thermal.clear_probes()))
@@ -892,6 +894,8 @@ class MainWindow(QMainWindow):
         self.cam_thread.request_nuc()
 
     def _on_shutter_capture(self) -> None:
+        if not self.btn_shutter_capture.isEnabled():
+            return
         self.btn_shutter_capture.setEnabled(False)
         self.statusBar().showMessage("Preparing shutter capture...")
         self.cam_thread.request_capture()
@@ -1043,6 +1047,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Keyboard Shortcuts",
             "Q\tQuit\n"
             "S\tSave screenshot\n"
+            "Shift+S\tShutter capture\n"
             "P\tCycle palette\n"
             "F\tFlip image horizontally\n"
             "R\tRotate image 90° clockwise\n"

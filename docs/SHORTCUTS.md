@@ -8,6 +8,7 @@ All controls are also available in the sidebar. Press `H` in the viewer to show 
 |-----|--------|
 | `Q` | Quit |
 | `S` | Save screenshot (PNG + 32-bit float °C radiometric TIFF) |
+| `Shift+S` | Close shutter for 3 seconds, reopen it, then save the next live image |
 | `P` | Cycle color palette |
 | `F` | Flip image horizontally |
 | `R` | Rotate image 90° clockwise |

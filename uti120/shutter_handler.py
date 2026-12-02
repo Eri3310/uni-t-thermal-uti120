@@ -43,7 +43,7 @@ class ShutterHandler:
         self._base_fpa_shutter = None   # FPA baseline for shutter triggers
         self._last_nuc_time = 0.0
         self._last_shutter_time = 0.0
-        self.auto_enabled = True
+        self.auto_enabled = False
 
     def _get_thresholds(self) -> tuple[float, float]:
         """Get current (shutter_delta, nuc_delta) based on elapsed time."""

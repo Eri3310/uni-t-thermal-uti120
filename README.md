@@ -104,12 +104,12 @@ side effects. Review it carefully before using it for anything important.
 - **Configurable save directory**: defaults to `~/Pictures/UTi120/` (Linux/macOS) or `~/Documents/UTi120/` (Windows)
 - **Radiometric screenshots**: PNG + 32-bit float °C single-band TIFF — pixel values are temperatures in °C, opens directly in ImageJ/Fiji, QGIS, MATLAB, Metashape, Pix4D and any other tool that reads standard TIFF rasters ([format details](docs/TECHNICAL.md#radiometric-tiff-file-format))
 - **Video recording** (MP4, 720×540) with all overlays baked in, records any active view
-- **Shutter capture**: close the camera shutter for 3 seconds, reopen it, then save the next live image
+- **Shutter capture** (`Shift+S`): close the camera shutter for 3 seconds, reopen it, then save the next live image
 - **Temperature-over-time graph** with CSV export
 
 ### Camera Controls
 - **Integration/range selection**: choose Automatic, calibrated LOW, or calibrated HIGH. Manual LOW/HIGH selection uses the sensor settings from the matching factory calibration package and disables automatic range switching.
-- **Automatic recalibration toggle**: disable drift-triggered and periodic recalibration while keeping the required startup calibration and manual shutter/NUC controls available.
+- **Automatic recalibration toggle**: off by default; enable drift-triggered and periodic recalibration when wanted. Required startup calibration and manual shutter/NUC controls remain available.
 - Periodic automatic recalibration keeps its existing one-hour interval after the six-minute warmup.
 
 ### Image Processing
