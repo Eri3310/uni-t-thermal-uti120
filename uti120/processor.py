@@ -57,6 +57,9 @@ class FrameProcessor:
         self.auto_range = True          # True = auto-scale, False = locked
         self._locked_vmin = None        # locked Y16 percentile min
         self._locked_vmax = None        # locked Y16 percentile max
+        self.fixed_color_scale = False
+        self.color_scale_min = -20.0
+        self.color_scale_max = 400.0
         self.emissivity = DEFAULT_EMISSIVITY
         self.ambient_temp = DEFAULT_AMBIENT_TEMP
         self.distance = 1.0  # object distance in metres (correction disabled: MP[0xa4]=0)
@@ -459,22 +462,34 @@ class FrameProcessor:
         cx, cy = FRAME_WIDTH // 2, FRAME_HEIGHT // 2
         self.center_temp = float(temp_map[cy, cx])
 
-        # Normalize using percentiles for better contrast
-        if self.auto_range or self._locked_vmin is None:
-            vmin = np.percentile(y16_display, 1)
-            vmax = np.percentile(y16_display, 99)
-            if not self.auto_range:
-                # First frame after lock — capture current range
-                self._locked_vmin = vmin
-                self._locked_vmax = vmax
+        # A fixed temperature scale must normalize the calibrated map, not Y16,
+        # whose relationship to temperature changes across camera ranges.
+        if self.fixed_color_scale:
+            temp_span = self.color_scale_max - self.color_scale_min
+            normalized = np.clip(
+                (temp_map - self.color_scale_min) / temp_span * 255,
+                0, 255,
+            ).astype(np.uint8)
         else:
-            vmin = self._locked_vmin
-            vmax = self._locked_vmax
+            # Normalize using percentiles for better contrast
+            if self.auto_range or self._locked_vmin is None:
+                vmin = np.percentile(y16_display, 1)
+                vmax = np.percentile(y16_display, 99)
+                if not self.auto_range:
+                    # First frame after lock — capture current range
+                    self._locked_vmin = vmin
+                    self._locked_vmax = vmax
+            else:
+                vmin = self._locked_vmin
+                vmax = self._locked_vmax
 
-        if vmax > vmin:
-            normalized = np.clip((y16_display - vmin) / (vmax - vmin) * 255, 0, 255).astype(np.uint8)
-        else:
-            normalized = np.full_like(y16_display, 128, dtype=np.uint8)
+            if vmax > vmin:
+                normalized = np.clip(
+                    (y16_display - vmin) / (vmax - vmin) * 255,
+                    0, 255,
+                ).astype(np.uint8)
+            else:
+                normalized = np.full_like(y16_display, 128, dtype=np.uint8)
 
         # Brightness/contrast (native Ghidra formula)
         if self.brightness != 0 or self.contrast != 128:
@@ -500,6 +515,15 @@ class FrameProcessor:
         self.auto_range = True
         self._locked_vmin = None
         self._locked_vmax = None
+
+    def set_color_scale_bounds(self, min_temp: float, max_temp: float) -> None:
+        """Set valid temperature bounds for an optional fixed color scale."""
+        if not math.isfinite(min_temp) or not math.isfinite(max_temp):
+            raise ValueError("Color scale bounds must be finite temperatures")
+        if max_temp <= min_temp:
+            raise ValueError("Maximum color scale temperature must exceed minimum")
+        self.color_scale_min = float(min_temp)
+        self.color_scale_max = float(max_temp)
 
     @property
     def display_width(self) -> int:

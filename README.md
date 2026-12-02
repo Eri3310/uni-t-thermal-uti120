@@ -89,6 +89,8 @@ side effects. Review it carefully before using it for anything important.
 - **Mosaic view**: 3×2 grid showing all palettes simultaneously (`M`)
 - **3D surface plot**: interactive OpenGL 3D view where pixel height = temperature (`3`)
 - **Auto-range lock**: lock color scale to a fixed range (`L`)
+- **Fixed temperature color scale**: enter custom minimum and maximum °C bounds
+- **Temperature mark toggles**: show or hide center, high, and low markers independently
 - **Isotherm overlay**: highlight pixels above/below a configurable temperature threshold
 - **Audio alarm**: configurable high/low thresholds with hysteresis deadband, visual and audible alerts, selectable temperature source
 - **Adjustable brightness, contrast, flip, and rotation**
@@ -102,7 +104,13 @@ side effects. Review it carefully before using it for anything important.
 - **Configurable save directory**: defaults to `~/Pictures/UTi120/` (Linux/macOS) or `~/Documents/UTi120/` (Windows)
 - **Radiometric screenshots**: PNG + 32-bit float °C single-band TIFF — pixel values are temperatures in °C, opens directly in ImageJ/Fiji, QGIS, MATLAB, Metashape, Pix4D and any other tool that reads standard TIFF rasters ([format details](docs/TECHNICAL.md#radiometric-tiff-file-format))
 - **Video recording** (MP4, 720×540) with all overlays baked in, records any active view
+- **Shutter capture**: close the camera shutter for 3 seconds, reopen it, then save the next live image
 - **Temperature-over-time graph** with CSV export
+
+### Camera Controls
+- **Integration/range selection**: choose Automatic, calibrated LOW, or calibrated HIGH. Manual LOW/HIGH selection uses the sensor settings from the matching factory calibration package and disables automatic range switching.
+- **Automatic recalibration toggle**: disable drift-triggered and periodic recalibration while keeping the required startup calibration and manual shutter/NUC controls available.
+- Periodic automatic recalibration keeps its existing one-hour interval after the six-minute warmup.
 
 ### Image Processing
 Dark frame NUC, per-pixel gain correction, bad pixel replacement, stripe removal, temporal noise filter, and automatic shutter calibration with countdown timer. See [docs/TECHNICAL.md](docs/TECHNICAL.md) for details.

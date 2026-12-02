@@ -140,6 +140,8 @@ class MainWindow(QMainWindow):
         self.cam_thread.status_message.connect(self._on_status)
         self.cam_thread.camera_ready.connect(self._on_camera_ready)
         self.cam_thread.init_failed.connect(self._on_init_failed)
+        self.cam_thread.capture_ready.connect(self._on_capture_ready)
+        self.cam_thread.capture_failed.connect(self._on_capture_failed)
         self.cam_thread.save_dir = self._save_dir
         self.graph_panel.save_dir = self._save_dir
 
@@ -222,6 +224,57 @@ class MainWindow(QMainWindow):
         # === Section: Image (collapsed) ===
         sec_image = CollapsibleSection("Image", expanded=False)
         lay = sec_image.content_layout()
+
+        grp_scale = QGroupBox("Color scale")
+        scale_layout = QVBoxLayout(grp_scale)
+        self.fixed_scale_check = QCheckBox("Fixed temperature bounds")
+        self.fixed_scale_check.setToolTip(
+            "Map these Celsius limits to the palette instead of auto-scaling")
+        self.fixed_scale_check.toggled.connect(
+            self._on_fixed_color_scale_toggled)
+        scale_layout.addWidget(self.fixed_scale_check)
+
+        scale_layout.addWidget(QLabel("Minimum temperature"))
+        self.color_min_spin = QDoubleSpinBox()
+        self.color_min_spin.setRange(-20.0, 399.9)
+        self.color_min_spin.setDecimals(1)
+        self.color_min_spin.setSingleStep(1.0)
+        self.color_min_spin.setValue(-20.0)
+        self.color_min_spin.setSuffix(" °C")
+        self.color_min_spin.setEnabled(False)
+        self.color_min_spin.valueChanged.connect(
+            self._on_color_scale_min_changed)
+        scale_layout.addWidget(self.color_min_spin)
+
+        scale_layout.addWidget(QLabel("Maximum temperature"))
+        self.color_max_spin = QDoubleSpinBox()
+        self.color_max_spin.setRange(-19.9, 400.0)
+        self.color_max_spin.setDecimals(1)
+        self.color_max_spin.setSingleStep(1.0)
+        self.color_max_spin.setValue(400.0)
+        self.color_max_spin.setSuffix(" °C")
+        self.color_max_spin.setEnabled(False)
+        self.color_max_spin.valueChanged.connect(
+            self._on_color_scale_max_changed)
+        scale_layout.addWidget(self.color_max_spin)
+        lay.addWidget(grp_scale)
+
+        grp_marks = QGroupBox("Temperature marks")
+        marks_layout = QVBoxLayout(grp_marks)
+        self.center_mark_check = QCheckBox("Center")
+        self.high_mark_check = QCheckBox("High")
+        self.low_mark_check = QCheckBox("Low")
+        for checkbox in (self.center_mark_check, self.high_mark_check,
+                         self.low_mark_check):
+            checkbox.setChecked(True)
+            marks_layout.addWidget(checkbox)
+        self.center_mark_check.toggled.connect(
+            lambda checked: setattr(self.thermal, "show_center_marker", checked))
+        self.high_mark_check.toggled.connect(
+            lambda checked: setattr(self.thermal, "show_high_marker", checked))
+        self.low_mark_check.toggled.connect(
+            lambda checked: setattr(self.thermal, "show_low_marker", checked))
+        lay.addWidget(grp_marks)
 
         grp_bright = QGroupBox("Brightness")
         bl = QVBoxLayout(grp_bright)
@@ -341,6 +394,25 @@ class MainWindow(QMainWindow):
         sec_cam = CollapsibleSection("Camera", expanded=False)
         lay = sec_cam.content_layout()
 
+        lay.addWidget(QLabel("Range / integration"))
+        self.range_mode_combo = QComboBox()
+        self.range_mode_combo.addItem("Automatic", None)
+        self.range_mode_combo.setToolTip(
+            "Automatic switching or a factory-calibrated LOW/HIGH sensor setting")
+        self.range_mode_combo.setEnabled(False)
+        self.range_mode_combo.currentIndexChanged.connect(
+            self._on_range_mode_changed)
+        lay.addWidget(self.range_mode_combo)
+
+        self.auto_calibration_check = QCheckBox("Automatic recalibration")
+        self.auto_calibration_check.setChecked(True)
+        self.auto_calibration_check.setToolTip(
+            "Toggle drift-triggered and periodic recalibration. The initial "
+            "calibration at connection and manual shutter/NUC controls remain active.")
+        self.auto_calibration_check.toggled.connect(
+            self._on_auto_calibration_toggled)
+        lay.addWidget(self.auto_calibration_check)
+
         btn_shutter = QPushButton("[C] Shutter Cal")
         btn_shutter.setToolTip("Close the shutter and recalibrate the sensor (shortcut: C)")
         btn_shutter.clicked.connect(self._on_shutter)
@@ -367,6 +439,14 @@ class MainWindow(QMainWindow):
         btn_screenshot.setToolTip("Save the current view as a PNG file (shortcut: S)")
         btn_screenshot.clicked.connect(self._save_screenshot)
         lay.addWidget(btn_screenshot)
+
+        self.btn_shutter_capture = QPushButton("Shutter then capture")
+        self.btn_shutter_capture.setToolTip(
+            "Close the shutter for 3 seconds, reopen it, then save the next "
+            "live image as PNG plus radiometric TIFF")
+        self.btn_shutter_capture.setEnabled(False)
+        self.btn_shutter_capture.clicked.connect(self._on_shutter_capture)
+        lay.addWidget(self.btn_shutter_capture)
 
         self._save_dir_btn = QPushButton(self._save_dir_label())
         self._save_dir_btn.setToolTip(f"Save directory: {self._save_dir}")
@@ -471,6 +551,8 @@ class MainWindow(QMainWindow):
         self.thermal.clear_selection()
 
     def _shortcut_lock_range(self) -> None:
+        if not self.btn_lock.isEnabled():
+            return
         checked = not self.btn_lock.isChecked()
         self.btn_lock.setChecked(checked)
         self._on_lock_range(checked)
@@ -563,6 +645,18 @@ class MainWindow(QMainWindow):
 
     @pyqtSlot()
     def _on_camera_ready(self) -> None:
+        self.range_mode_combo.blockSignals(True)
+        self.range_mode_combo.clear()
+        self.range_mode_combo.addItem("Automatic", None)
+        for range_id, label, package in (
+                (0, "LOW", self.cam_thread.processor._calib_low),
+                (1, "HIGH", self.cam_thread.processor._calib_high)):
+            if package is not None:
+                self.range_mode_combo.addItem(
+                    f"{label} (integration {package.sensor_int})", range_id)
+        self.range_mode_combo.setEnabled(self.range_mode_combo.count() > 1)
+        self.range_mode_combo.blockSignals(False)
+        self.btn_shutter_capture.setEnabled(True)
         self.statusBar().showMessage("Streaming")
 
     @pyqtSlot(str)
@@ -577,15 +671,18 @@ class MainWindow(QMainWindow):
         rng = "HIGH" if proc.active_range == 1 else "LOW"
         self.lbl_range.setText(f"Range:  {rng}")
         # Calibration countdown
-        info = self.cam_thread.shutter_handler.time_until_next(proc.fpa_temp)
-        drift_pct = info['shutter_drift_pct']
-        periodic = info['periodic_remaining']
-        if drift_pct >= 70:
-            self.lbl_cal.setText(f"Cal:    drift {drift_pct:.0f}%")
-        elif periodic is not None:
-            self.lbl_cal.setText(f"Cal:    {periodic:.0f}s")
+        if not self.cam_thread.shutter_handler.auto_enabled:
+            self.lbl_cal.setText("Cal:    off")
         else:
-            self.lbl_cal.setText(f"Cal:    warmup")
+            info = self.cam_thread.shutter_handler.time_until_next(proc.fpa_temp)
+            drift_pct = info['shutter_drift_pct']
+            periodic = info['periodic_remaining']
+            if drift_pct >= 70:
+                self.lbl_cal.setText(f"Cal:    drift {drift_pct:.0f}%")
+            elif periodic is not None:
+                self.lbl_cal.setText(f"Cal:    {periodic:.0f}s")
+            else:
+                self.lbl_cal.setText(f"Cal:    warmup")
         # Alarm check (with hysteresis deadband)
         if self._alarm_enabled:
             temp = self._get_alarm_temp()
@@ -665,6 +762,43 @@ class MainWindow(QMainWindow):
             proc._locked_vmax = None
         else:
             proc.unlock_range()
+
+    def _on_fixed_color_scale_toggled(self, checked: bool) -> None:
+        proc = self.cam_thread.processor
+        proc.set_color_scale_bounds(
+            self.color_min_spin.value(), self.color_max_spin.value())
+        if checked and self.btn_lock.isChecked():
+            self.btn_lock.setChecked(False)
+            proc.unlock_range()
+        proc.fixed_color_scale = checked
+        self.color_min_spin.setEnabled(checked)
+        self.color_max_spin.setEnabled(checked)
+        self.btn_lock.setEnabled(not checked)
+
+    def _on_color_scale_min_changed(self, value: float) -> None:
+        if value >= self.color_max_spin.value():
+            self.color_max_spin.blockSignals(True)
+            self.color_max_spin.setValue(min(400.0, value + 0.1))
+            self.color_max_spin.blockSignals(False)
+        self._apply_color_scale_bounds()
+
+    def _on_color_scale_max_changed(self, value: float) -> None:
+        if value <= self.color_min_spin.value():
+            self.color_min_spin.blockSignals(True)
+            self.color_min_spin.setValue(max(-20.0, value - 0.1))
+            self.color_min_spin.blockSignals(False)
+        self._apply_color_scale_bounds()
+
+    def _apply_color_scale_bounds(self) -> None:
+        self.cam_thread.processor.set_color_scale_bounds(
+            self.color_min_spin.value(), self.color_max_spin.value())
+
+    def _on_range_mode_changed(self, index: int) -> None:
+        range_id = self.range_mode_combo.itemData(index)
+        self.cam_thread.set_range_mode(range_id)
+
+    def _on_auto_calibration_toggled(self, checked: bool) -> None:
+        self.cam_thread.shutter_handler.auto_enabled = checked
 
     def _on_isotherm_toggled(self, checked: bool) -> None:
         self.thermal._isotherm_enabled = checked
@@ -747,6 +881,19 @@ class MainWindow(QMainWindow):
     def _on_nuc(self) -> None:
         self.cam_thread.request_nuc()
 
+    def _on_shutter_capture(self) -> None:
+        self.btn_shutter_capture.setEnabled(False)
+        self.statusBar().showMessage("Preparing shutter capture...")
+        self.cam_thread.request_capture()
+
+    def _on_capture_ready(self) -> None:
+        self._save_screenshot()
+        self.btn_shutter_capture.setEnabled(True)
+
+    def _on_capture_failed(self, message: str) -> None:
+        self.statusBar().showMessage(f"Shutter capture failed: {message}")
+        self.btn_shutter_capture.setEnabled(True)
+
     def _on_flip(self, checked: bool) -> None:
         self.cam_thread.processor.flip = checked
         self.thermal.clear_selection()
@@ -828,6 +975,9 @@ class MainWindow(QMainWindow):
         if self._mosaic_active:
             ready = self.mosaic._qimages[0] is not None
             widget = self.mosaic
+        elif self._surface3d_active and HAS_3D:
+            ready = self.cam_thread.processor._temp_map is not None
+            widget = self.surface3d
         else:
             ready = self.thermal._qimage is not None
             widget = self.thermal

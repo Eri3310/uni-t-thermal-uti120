@@ -124,8 +124,13 @@ class ThermalSurface3D(QWidget):
 
     def _make_vertex_colors(self, temp_map: np.ndarray, processor: FrameProcessor) -> np.ndarray:
         """Convert temperature map to RGBA vertex colors using active palette."""
-        t_min = processor.min_temp
-        t_range = processor.max_temp - t_min
+        if processor.fixed_color_scale:
+            t_min = processor.color_scale_min
+            t_max = processor.color_scale_max
+        else:
+            t_min = processor.min_temp
+            t_max = processor.max_temp
+        t_range = t_max - t_min
         if t_range < 0.1:
             t_range = 0.1
 

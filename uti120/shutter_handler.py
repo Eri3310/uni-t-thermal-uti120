@@ -21,7 +21,7 @@ class ShutterHandler:
     Three mechanisms:
     1. FPA delta → NUC+Shutter (rare): full hardware NUC when large drift detected
     2. FPA delta → Shutter-only (frequent): dark frame refresh on moderate drift
-    3. Periodic timer (after 6 min): 60s shutter-only refresh
+    3. Periodic timer (after 6 min): hourly shutter-only refresh
     """
 
     # Time-scaled threshold table: (seconds_cutoff, shutter_delta_C, nuc_delta_C)
@@ -43,6 +43,7 @@ class ShutterHandler:
         self._base_fpa_shutter = None   # FPA baseline for shutter triggers
         self._last_nuc_time = 0.0
         self._last_shutter_time = 0.0
+        self.auto_enabled = True
 
     def _get_thresholds(self) -> tuple[float, float]:
         """Get current (shutter_delta, nuc_delta) based on elapsed time."""
@@ -65,6 +66,9 @@ class ShutterHandler:
             'shutter' for dark frame refresh only,
             or None if no action needed.
         """
+        if not self.auto_enabled:
+            return None
+
         now = time.time()
 
         # First call: set baselines, no action
@@ -96,7 +100,7 @@ class ShutterHandler:
         if shutter_drift >= shutter_delta:
             return 'shutter'
 
-        # Periodic timer (after 6 min, every 60s)
+        # Periodic timer (after 6 min, every 3600s)
         elapsed = now - self._start_time
         if elapsed >= self.PERIODIC_ENABLE_TIME:
             if (now - self._last_shutter_time) >= self.PERIODIC_INTERVAL:

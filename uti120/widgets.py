@@ -82,6 +82,9 @@ class ThermalWidget(QWidget):
         self._isotherm_enabled: bool = False
         self._isotherm_threshold: float = 50.0  # °C
         self._isotherm_mode: str = 'above'    # 'above' or 'below'
+        self.show_center_marker: bool = True
+        self.show_high_marker: bool = True
+        self.show_low_marker: bool = True
 
         # Alarm visual feedback
         self._alarm_active: bool = False
@@ -237,42 +240,45 @@ class ThermalWidget(QWidget):
         # Isotherm overlay (drawn first, beneath other markers)
         self._draw_isotherm(painter, proc, w, h)
 
-        # --- Center crosshair ---
-        cx, cy = w // 2, h // 2
-        cross = 15
-        pen_white = QPen(QColor(255, 255, 255), 1)
-        painter.setPen(pen_white)
-        painter.drawLine(cx - cross, cy, cx + cross, cy)
-        painter.drawLine(cx, cy - cross, cx, cy + cross)
+        if self.show_center_marker:
+            # --- Center crosshair ---
+            cx, cy = w // 2, h // 2
+            cross = 15
+            pen_white = QPen(QColor(255, 255, 255), 1)
+            painter.setPen(pen_white)
+            painter.drawLine(cx - cross, cy, cx + cross, cy)
+            painter.drawLine(cx, cy - cross, cx, cy + cross)
 
-        painter.setFont(self._font_temp)
-        draw_text_with_bg(painter, cx + 12, cy - 8,
-                                f"{proc.center_temp:.1f}°C",
-                                QColor(255, 255, 255))
+            painter.setFont(self._font_temp)
+            draw_text_with_bg(painter, cx + 12, cy - 8,
+                              f"{proc.center_temp:.1f}°C",
+                              QColor(255, 255, 255))
 
-        # --- Max marker (red triangle + label) ---
-        mx, my = self._frame_to_widget(proc.max_pos[0], proc.max_pos[1], proc, w, h)
-        pen_red = QPen(QColor(255, 60, 60), 2)
-        painter.setPen(pen_red)
-        painter.drawLine(mx, my - 6, mx - 5, my + 4)
-        painter.drawLine(mx - 5, my + 4, mx + 5, my + 4)
-        painter.drawLine(mx + 5, my + 4, mx, my - 6)
-        painter.setFont(self._font_maxmin)
-        draw_text_with_bg(painter, mx + 10, my + 4,
-                                f"MAX {proc.max_temp:.1f}°C",
-                                QColor(255, 60, 60))
+        if self.show_high_marker:
+            # --- Max marker (red triangle + label) ---
+            mx, my = self._frame_to_widget(proc.max_pos[0], proc.max_pos[1], proc, w, h)
+            pen_red = QPen(QColor(255, 60, 60), 2)
+            painter.setPen(pen_red)
+            painter.drawLine(mx, my - 6, mx - 5, my + 4)
+            painter.drawLine(mx - 5, my + 4, mx + 5, my + 4)
+            painter.drawLine(mx + 5, my + 4, mx, my - 6)
+            painter.setFont(self._font_maxmin)
+            draw_text_with_bg(painter, mx + 10, my + 4,
+                              f"MAX {proc.max_temp:.1f}°C",
+                              QColor(255, 60, 60))
 
-        # --- Min marker (blue triangle + label) ---
-        nx, ny = self._frame_to_widget(proc.min_pos[0], proc.min_pos[1], proc, w, h)
-        pen_blue = QPen(QColor(80, 160, 255), 2)
-        painter.setPen(pen_blue)
-        painter.drawLine(nx, ny + 6, nx - 5, ny - 4)
-        painter.drawLine(nx - 5, ny - 4, nx + 5, ny - 4)
-        painter.drawLine(nx + 5, ny - 4, nx, ny + 6)
-        painter.setFont(self._font_maxmin)
-        draw_text_with_bg(painter, nx + 10, ny + 12,
-                                f"MIN {proc.min_temp:.1f}°C",
-                                QColor(80, 160, 255))
+        if self.show_low_marker:
+            # --- Min marker (blue triangle + label) ---
+            nx, ny = self._frame_to_widget(proc.min_pos[0], proc.min_pos[1], proc, w, h)
+            pen_blue = QPen(QColor(80, 160, 255), 2)
+            painter.setPen(pen_blue)
+            painter.drawLine(nx, ny + 6, nx - 5, ny - 4)
+            painter.drawLine(nx - 5, ny - 4, nx + 5, ny - 4)
+            painter.drawLine(nx + 5, ny - 4, nx, ny + 6)
+            painter.setFont(self._font_maxmin)
+            draw_text_with_bg(painter, nx + 10, ny + 12,
+                              f"MIN {proc.min_temp:.1f}°C",
+                              QColor(80, 160, 255))
 
         # --- Color scale bar ---
         bar_w = 20
@@ -294,8 +300,10 @@ class ThermalWidget(QWidget):
 
         painter.setFont(self._font_small)
         painter.setPen(QColor(200, 200, 200))
-        painter.drawText(bar_x - 5, bar_top - 5, f"{proc.max_temp:.0f}°C")
-        painter.drawText(bar_x - 5, bar_bottom + 14, f"{proc.min_temp:.0f}°C")
+        scale_max = proc.color_scale_max if proc.fixed_color_scale else proc.max_temp
+        scale_min = proc.color_scale_min if proc.fixed_color_scale else proc.min_temp
+        painter.drawText(bar_x - 5, bar_top - 5, f"{scale_max:.0f}°C")
+        painter.drawText(bar_x - 5, bar_bottom + 14, f"{scale_min:.0f}°C")
         painter.drawText(bar_x - 5, bar_bottom + 28, f"\u03b5: {proc.emissivity:.2f}")
 
         # --- Mouse cursor temperature (skip for recording) ---
@@ -859,35 +867,38 @@ class MosaicWidget(QWidget):
         # --- Isotherm ---
         self._draw_panel_isotherm(painter, ox, oy, pw, ph, proc)
 
-        # --- Center crosshair ---
-        cx, cy = f2p(FRAME_WIDTH // 2, FRAME_HEIGHT // 2)
-        cross = 8
-        painter.setPen(QPen(QColor(255, 255, 255), 1))
-        painter.drawLine(int(cx - cross), int(cy), int(cx + cross), int(cy))
-        painter.drawLine(int(cx), int(cy - cross), int(cx), int(cy + cross))
-        painter.setFont(self._font_temp)
-        draw_text_with_bg(painter, int(cx + 8), int(cy - 5),
-                          f"{proc.center_temp:.1f}°C", QColor(255, 255, 255))
+        if self._thermal.show_center_marker:
+            # --- Center crosshair ---
+            cx, cy = f2p(FRAME_WIDTH // 2, FRAME_HEIGHT // 2)
+            cross = 8
+            painter.setPen(QPen(QColor(255, 255, 255), 1))
+            painter.drawLine(int(cx - cross), int(cy), int(cx + cross), int(cy))
+            painter.drawLine(int(cx), int(cy - cross), int(cx), int(cy + cross))
+            painter.setFont(self._font_temp)
+            draw_text_with_bg(painter, int(cx + 8), int(cy - 5),
+                              f"{proc.center_temp:.1f}°C", QColor(255, 255, 255))
 
-        # --- Max marker ---
-        mx, my = f2p(proc.max_pos[0], proc.max_pos[1])
-        painter.setPen(QPen(QColor(255, 60, 60), 1))
-        painter.drawLine(int(mx), int(my - 4), int(mx - 3), int(my + 3))
-        painter.drawLine(int(mx - 3), int(my + 3), int(mx + 3), int(my + 3))
-        painter.drawLine(int(mx + 3), int(my + 3), int(mx), int(my - 4))
-        painter.setFont(self._font_maxmin)
-        draw_text_with_bg(painter, int(mx + 6), int(my + 3),
-                          f"MAX {proc.max_temp:.1f}°C", QColor(255, 60, 60))
+        if self._thermal.show_high_marker:
+            # --- Max marker ---
+            mx, my = f2p(proc.max_pos[0], proc.max_pos[1])
+            painter.setPen(QPen(QColor(255, 60, 60), 1))
+            painter.drawLine(int(mx), int(my - 4), int(mx - 3), int(my + 3))
+            painter.drawLine(int(mx - 3), int(my + 3), int(mx + 3), int(my + 3))
+            painter.drawLine(int(mx + 3), int(my + 3), int(mx), int(my - 4))
+            painter.setFont(self._font_maxmin)
+            draw_text_with_bg(painter, int(mx + 6), int(my + 3),
+                              f"MAX {proc.max_temp:.1f}°C", QColor(255, 60, 60))
 
-        # --- Min marker ---
-        nx, ny = f2p(proc.min_pos[0], proc.min_pos[1])
-        painter.setPen(QPen(QColor(80, 160, 255), 1))
-        painter.drawLine(int(nx), int(ny + 4), int(nx - 3), int(ny - 3))
-        painter.drawLine(int(nx - 3), int(ny - 3), int(nx + 3), int(ny - 3))
-        painter.drawLine(int(nx + 3), int(ny - 3), int(nx), int(ny + 4))
-        painter.setFont(self._font_maxmin)
-        draw_text_with_bg(painter, int(nx + 6), int(ny + 8),
-                          f"MIN {proc.min_temp:.1f}°C", QColor(80, 160, 255))
+        if self._thermal.show_low_marker:
+            # --- Min marker ---
+            nx, ny = f2p(proc.min_pos[0], proc.min_pos[1])
+            painter.setPen(QPen(QColor(80, 160, 255), 1))
+            painter.drawLine(int(nx), int(ny + 4), int(nx - 3), int(ny - 3))
+            painter.drawLine(int(nx - 3), int(ny - 3), int(nx + 3), int(ny - 3))
+            painter.drawLine(int(nx + 3), int(ny - 3), int(nx), int(ny + 4))
+            painter.setFont(self._font_maxmin)
+            draw_text_with_bg(painter, int(nx + 6), int(ny + 8),
+                              f"MIN {proc.min_temp:.1f}°C", QColor(80, 160, 255))
 
         # --- Color scale bar ---
         bar_w = 12
@@ -907,8 +918,10 @@ class MosaicWidget(QWidget):
             painter.drawRect(bar_x, bar_top, bar_w, bar_h)
             painter.setFont(self._font_small)
             painter.setPen(QColor(200, 200, 200))
-            painter.drawText(bar_x - 3, bar_top - 3, f"{proc.max_temp:.0f}°")
-            painter.drawText(bar_x - 3, bar_bottom + 10, f"{proc.min_temp:.0f}°")
+            scale_max = proc.color_scale_max if proc.fixed_color_scale else proc.max_temp
+            scale_min = proc.color_scale_min if proc.fixed_color_scale else proc.min_temp
+            painter.drawText(bar_x - 3, bar_top - 3, f"{scale_max:.0f}°")
+            painter.drawText(bar_x - 3, bar_bottom + 10, f"{scale_min:.0f}°")
 
         # --- Mouse cursor temperature (skip for recording) ---
         if not for_recording and proc.mouse_temp is not None and self._thermal._mouse_pos is not None:

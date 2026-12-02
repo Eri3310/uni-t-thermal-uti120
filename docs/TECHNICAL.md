@@ -31,7 +31,7 @@ three mechanisms:
 2. **FPA drift → Shutter only** (frequent): On moderate drift (≥0.3–0.8°C), only the
    shutter closes for a quick dark frame update.
 3. **Periodic timer** (after 6 min): Once the camera has been running for 6 minutes and
-   is thermally stable, a shutter calibration is forced every 60 seconds regardless of
+   is thermally stable, a shutter calibration is forced every 3600 seconds regardless of
    drift, to prevent slow undetected error accumulation.
 
 The drift thresholds tighten over time as the camera warms up:

@@ -81,6 +81,7 @@ TEMP_MARGIN = 2                   # edge pixels excluded from min/max stats
 RANGE_SWITCH_UP_C = 150.0         # switch to high range above this °C
 RANGE_SWITCH_DOWN_C = 120.0       # switch back to low range below this °C
 RANGE_SWITCH_COOLDOWN_S = 5.0     # seconds between range switches
+SHUTTER_CAPTURE_SECONDS = 3.0     # keep the shutter closed before still capture
 
 # UI intervals
 STATS_UPDATE_INTERVAL_MS = 250    # temperature label refresh
