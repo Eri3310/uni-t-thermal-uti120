@@ -69,7 +69,7 @@ REG_PKG_LENGTH_HIGH = 0x0C
 REG_PKG_LENGTH_LOW = 0x0D
 
 # Application defaults
-DEFAULT_PALETTE_IDX = 5           # Inferno
+DEFAULT_PALETTE_IDX = 2           # White Hot
 DEFAULT_EMISSIVITY = 0.95
 DEFAULT_CONTRAST = 128            # unity multiplier (range 64-255)
 DEFAULT_AMBIENT_TEMP = 22.0       # reflected / ambient temperature (°C)
